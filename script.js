@@ -1,3 +1,24 @@
+// Écran de chargement
+(() => {
+  const preloader = document.getElementById("preloader");
+  if (!preloader) return;
+
+  let hidden = false;
+  const hidePreloader = () => {
+    if (hidden) return;
+    hidden = true;
+    preloader.classList.add("is-done");
+    setTimeout(() => preloader.remove(), 500);
+  };
+
+  window.addEventListener("load", () => {
+    setTimeout(hidePreloader, 3000);
+  });
+
+  // Sécurité : jamais bloqué même si une image traîne
+  setTimeout(hidePreloader, 2600);
+})();
+
 // 1. Gestion du mini-quiz
 const quizItems = document.querySelectorAll(".quiz-item");
 const quizSummary = document.getElementById("quizSummary");
