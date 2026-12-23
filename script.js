@@ -47,17 +47,66 @@ quizItems.forEach((item, index) => {
 });
 
 
-// 3. Gestion des coupons
+// 2. Gestion des coupons (persistée via localStorage)
+const COUPONS_STORAGE_KEY = "yuli_birthday_used_coupons_v1";
+
+function getCouponId(coupon, fallbackIndex) {
+  const tag = coupon.querySelector(".coupon-tag")?.textContent.trim();
+  return tag || `coupon-${fallbackIndex}`;
+}
+
+function loadUsedCoupons() {
+  try {
+    const raw = localStorage.getItem(COUPONS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveUsedCoupons(ids) {
+  try {
+    localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(ids));
+  } catch {
+    // Ignore si le stockage est bloqué (ex. navigation privée stricte)
+  }
+}
+
+function markCouponAsUsed(coupon) {
+  const button = coupon.querySelector(".coupon-btn");
+  coupon.classList.add("used");
+  if (button) button.textContent = "Bon activé ✓";
+}
+
 function useCoupon(button) {
   const coupon = button.closest(".coupon");
-  if (coupon.classList.contains("used")) return;
-  coupon.classList.add("used");
-  button.textContent = "Bon activé ✓";
+  if (!coupon || coupon.classList.contains("used")) return;
+
+  const coupons = Array.from(document.querySelectorAll(".coupon"));
+  const index = coupons.indexOf(coupon);
+  const id = getCouponId(coupon, index);
+
+  markCouponAsUsed(coupon);
+
+  const used = new Set(loadUsedCoupons());
+  used.add(id);
+  saveUsedCoupons(Array.from(used));
 }
+
+document.addEventListener("DOMContentLoaded", () => {
+  const used = new Set(loadUsedCoupons());
+  document.querySelectorAll(".coupon").forEach((coupon, index) => {
+    const id = getCouponId(coupon, index);
+    if (used.has(id)) {
+      markCouponAsUsed(coupon);
+    }
+  });
+});
 
 // SUTOM (multi-mots, longueurs variables)
 (() => {
-  const WORDS = ["COOKIE", "TURLUPINE", "DINDE", "HIPPO", "BIZZNESS"]; // Mots sans accent
+  const WORDS = ["COOKIE", "ATCHOUM", "DINDE", "HIPPO", "BIZZNESS"]; // Mots sans accent
   const MAX_ROWS = 6;
   const SENTINEL = "·"; // Garde l'input non vide pour que Backspace marche sur iOS
   const ROWS_LAYOUT = [
