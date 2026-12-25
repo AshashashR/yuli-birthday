@@ -104,9 +104,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
-// SUTOM (multi-mots, longueurs variables)
+// SUTOM (multi-mots, longueurs variables + vérif dictionnaire FR)
 (() => {
   const WORDS = ["COOKIE", "ATCHOUM", "DINDE", "HIPPO", "BIZZNESS"]; // Mots sans accent
+  const DICT_URL = "data/fr-words.json"; // ou "data/fr-words.txt"
   const MAX_ROWS = 6;
   const SENTINEL = "·"; // Garde l'input non vide pour que Backspace marche sur iOS
   const ROWS_LAYOUT = [
@@ -123,6 +124,18 @@ document.addEventListener("DOMContentLoaded", () => {
   const mobileInput = document.getElementById("sutom-mobile-input");
   if (!gridEl || !kbEl || !msgEl || !resetBtn) return;
 
+  function normalizeWord(word) {
+    return String(word || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase()
+      .replace(/[^A-Z]/g, "");
+  }
+
+  let dictionary = new Set(WORDS.map(normalizeWord));
+  let dictReady = false;
+  let dictLoading = false;
+
   let wordIndex = 0;
   let target = WORDS[wordIndex];
   let firstLetter = target[0];
@@ -132,6 +145,39 @@ document.addEventListener("DOMContentLoaded", () => {
   const keyState = {};
 
   resetBtn.hidden = true;
+
+  async function loadDictionary() {
+    if (dictLoading) return;
+    dictLoading = true;
+    try {
+      const res = await fetch(DICT_URL, { cache: "force-cache" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+
+      const rawText = await res.text();
+      let list = [];
+
+      if (DICT_URL.endsWith(".json")) {
+        const parsed = JSON.parse(rawText);
+        if (Array.isArray(parsed)) list = parsed;
+      } else {
+        list = rawText.split(/\r?\n/);
+      }
+
+      const nextSet = new Set(WORDS.map(normalizeWord));
+      for (const item of list) {
+        const clean = normalizeWord(item);
+        if (clean.length >= 2) nextSet.add(clean);
+      }
+
+      dictionary = nextSet;
+      dictReady = true;
+    } catch {
+      // Secours : si le fichier est absent/inaccessible, on ne bloque pas la partie
+      dictReady = false;
+    } finally {
+      dictLoading = false;
+    }
+  }
 
   function getCellSize(len) {
     const isNarrow = window.innerWidth <= 420;
@@ -268,6 +314,15 @@ document.addEventListener("DOMContentLoaded", () => {
         msgEl.textContent = `Il faut ${target.length} lettres.`;
         return;
       }
+      if (dictLoading) {
+        msgEl.textContent = "Chargement du dictionnaire...";
+        return;
+      }
+      if (dictReady && !dictionary.has(current)) {
+        msgEl.textContent = "Mot absent du dictionnaire français.";
+        return;
+      }
+
       const evals = evaluateGuess(current);
       guesses.push(current);
       updateKeyStates(current, evals);
@@ -398,4 +453,5 @@ document.addEventListener("DOMContentLoaded", () => {
   msgEl.textContent = `Mot ${wordIndex + 1}/${WORDS.length} (${target.length} lettres)`;
   renderGrid();
   renderKeyboard();
+  loadDictionary();
 })();
